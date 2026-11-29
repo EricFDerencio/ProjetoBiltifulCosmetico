@@ -1,12 +1,87 @@
-﻿using BiltifulCosmetico.Services;
+﻿using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using BiltifulCosmetico.Classes;
+using BiltifulCosmetico.Services;
 
 public class SalesManager
 {
     private readonly List<Sale> _sales = new();
-    private int _nextSaleId = 1;
+    private readonly List<Product> _products;
 
-    // Posição da venda selecionada na navegação.
+    private int _nextSaleId = 1;
     private int _currentIndex = -1;
+
+    private readonly Func<string, string?> _findCustomerByCPF;
+    private readonly Func<string, DateOnly, bool> _updateLastPurchase;
+    private readonly RiskFileRepository _riskRepository;
+
+    // Quantidade total produzida de um produto.
+    // Por padrão é lida do arquivo de produção (StockService).
+    private readonly Func<string, decimal> _getProducedQuantity;
+
+    // Construtor padrão: mantém compatibilidade com o código anterior.
+    public SalesManager()
+        : this(new List<Product>())
+    {
+    }
+
+    // Construtor normal: recebe a lista de produtos carregada pelo sistema.
+    public SalesManager(List<Product> products)
+    {
+        _products = products
+            ?? throw new ArgumentNullException(nameof(products));
+
+        _findCustomerByCPF = CustomerFile.FindCustomerByCPF;
+        _updateLastPurchase = CustomerFile.UpdateLastPurchase;
+        _riskRepository = new RiskFileRepository();
+        _getProducedQuantity = StockService.GetProducedQuantity;
+    }
+
+    // Construtor para testes de clientes e risco, sem produtos.
+    public SalesManager(
+        Func<string, string?> findCustomerByCPF,
+        Func<string, DateOnly, bool> updateLastPurchase,
+        string riskFilePath)
+        : this(
+            new List<Product>(),
+            findCustomerByCPF,
+            updateLastPurchase,
+            riskFilePath)
+    {
+    }
+
+    // Construtor para testes com lista de produtos.
+    public SalesManager(
+        List<Product> products,
+        Func<string, string?> findCustomerByCPF,
+        Func<string, DateOnly, bool> updateLastPurchase,
+        string riskFilePath,
+        Func<string, decimal>? getProducedQuantity = null)
+    {
+        _products = products
+            ?? throw new ArgumentNullException(nameof(products));
+
+        _findCustomerByCPF = findCustomerByCPF
+            ?? throw new ArgumentNullException(nameof(findCustomerByCPF));
+
+        _updateLastPurchase = updateLastPurchase
+            ?? throw new ArgumentNullException(nameof(updateLastPurchase));
+
+        if (string.IsNullOrWhiteSpace(riskFilePath))
+        {
+            throw new ArgumentException(
+                "Caminho do arquivo de risco não informado.",
+                nameof(riskFilePath)
+            );
+        }
+
+        _riskRepository = new RiskFileRepository(riskFilePath);
+
+        _getProducedQuantity = getProducedQuantity
+            ?? StockService.GetProducedQuantity;
+    }
 
     public Sale RegisterSale(Sale sale)
     {
@@ -14,64 +89,177 @@ public class SalesManager
         {
             throw new ArgumentNullException(
                 nameof(sale),
-                "A venda não pode ser nula.");
+                "A venda não pode ser nula."
+            );
         }
 
         if (_nextSaleId > 99999)
         {
             throw new InvalidOperationException(
-                "Limite máximo de vendas atingido.");
+                "Limite máximo de vendas atingido."
+            );
         }
 
         sale.SaleId = _nextSaleId;
         sale.SaleDate = DateOnly.FromDateTime(DateTime.Today);
 
-        if (sale.Items != null)
+        if (sale.Items == null || sale.Items.Count < 1 || sale.Items.Count > 3)
         {
-            foreach (SaleItem item in sale.Items)
+            throw new ArgumentException(
+                "A venda deve possuir no mínimo 1 e no máximo 3 itens."
+            );
+        }
+
+        // Valida os produtos e recupera os preços do cadastro.
+        foreach (SaleItem item in sale.Items)
+        {
+            if (item == null)
             {
-                if (item != null)
-                    item.SaleId = sale.SaleId;
+                throw new ArgumentException(
+                    "A venda possui um item inválido."
+                );
+            }
+
+            item.SaleId = sale.SaleId;
+
+            Product? product = _products.FirstOrDefault(
+                p => p.Barcode == item.ProductCode
+            );
+
+            if (product == null)
+            {
+                throw new InvalidOperationException(
+                    $"Venda bloqueada: produto {item.ProductCode} não encontrado."
+                );
+            }
+
+            if (product.Status != EStatus.Ativo)
+            {
+                throw new InvalidOperationException(
+                    $"Venda bloqueada: produto {product.Name} está inativo."
+                );
+            }
+
+            // O preço da venda sempre vem do cadastro do produto.
+            item.UnitPrice = product.SalePrice;
+        }
+
+        // Valida os dados da venda e seus itens.
+        sale.Validate();
+
+        // Verifica se o cliente está cadastrado.
+        string? registro = _findCustomerByCPF(sale.ClientCPF);
+
+        if (registro == null)
+        {
+            throw new InvalidOperationException(
+                "Venda bloqueada: cliente não encontrado."
+            );
+        }
+
+        // Recupera os dados do cliente.
+        Customer customer = new Customer(registro);
+
+        // Verifica se o cliente está ativo.
+        if (customer.Situation != ESituation.Active)
+        {
+            throw new InvalidOperationException(
+                "Venda bloqueada: cliente inativo."
+            );
+        }
+
+        // Verifica se o cliente é maior de idade.
+        if (!customer.IsAdult())
+        {
+            throw new InvalidOperationException(
+                "Venda bloqueada: cliente menor de 18 anos."
+            );
+        }
+
+        // Verifica se o CPF consta na lista de risco.
+        if (_riskRepository.IsCpfAtRisk(customer.CPF))
+        {
+            throw new InvalidOperationException(
+                "Venda bloqueada: CPF consta na lista de risco."
+            );
+        }
+
+        // Verifica o estoque: quantidade produzida - quantidade já vendida.
+        // Agrupa por produto porque o mesmo produto pode aparecer em mais de um item.
+        foreach (var group in sale.Items.GroupBy(item => item.ProductCode))
+        {
+            decimal available = GetAvailableStock(group.Key);
+            int requested = group.Sum(item => item.Quantity);
+
+            if (requested > available)
+            {
+                string productName = _products.First(p => p.Barcode == group.Key).Name;
+
+                throw new InvalidOperationException(
+                    $"Venda bloqueada: estoque insuficiente de {productName}. " +
+                    $"Disponível: {available:0.##}, solicitado: {requested}."
+                );
             }
         }
 
-        sale.Validate();
-
+        // Verifica se já existe uma venda com o mesmo código.
         if (_sales.Any(s => s.SaleId == sale.SaleId))
         {
             throw new InvalidOperationException(
-                "Já existe uma venda com esse código.");
+                "Já existe uma venda com esse código."
+            );
         }
 
-        var risco = new RiskFileRepository();
-
-        if (risco.IsCpfAtRisk(sale.ClientCPF))
+        // Atualiza a data da última compra do cliente.
+        if (!_updateLastPurchase(customer.CPF, sale.SaleDate))
         {
             throw new InvalidOperationException(
-                "Venda bloqueada: CPF em risco.");
+                "Não foi possível atualizar a data da última compra do cliente."
+            );
         }
 
-        if (!CustomerFile.UpdateLastPurchase(sale.ClientCPF, sale.SaleDate))
-        {
-            throw new InvalidOperationException(
-                "Não foi possível atualizar a data da última compra do cliente.");
-        }
-
+        // Registra a venda na lista em memória.
         _sales.Add(sale);
+
         _nextSaleId++;
 
         return sale;
     }
 
+    // Quantidade total já produzida do produto.
+    public decimal GetProducedQuantity(string productCode)
+    {
+        return _getProducedQuantity(productCode);
+    }
+
+    // Quantidade total já vendida do produto (soma dos itens das vendas registradas).
+    public int GetSoldQuantity(string productCode)
+    {
+        return _sales
+            .SelectMany(sale => sale.Items)
+            .Where(item => item.ProductCode == productCode)
+            .Sum(item => item.Quantity);
+    }
+
+    // Estoque disponível = produzido - vendido.
+    public decimal GetAvailableStock(string productCode)
+    {
+        return GetProducedQuantity(productCode) - GetSoldQuantity(productCode);
+    }
+
     public Sale? FindSale(int saleId)
     {
-        return _sales.FirstOrDefault(s => s.SaleId == saleId);
+        return _sales.FirstOrDefault(
+            sale => sale.SaleId == saleId
+        );
     }
 
     public bool DeleteSale(int saleId, SalesFileManager fileManager)
     {
         if (fileManager == null)
+        {
             throw new ArgumentNullException(nameof(fileManager));
+        }
 
         bool deleted = fileManager.DeleteSale(saleId);
 
@@ -147,7 +335,8 @@ public class SalesManager
         {
             throw new ArgumentNullException(
                 nameof(sales),
-                "A lista de vendas não pode ser nula.");
+                "A lista de vendas não pode ser nula."
+            );
         }
 
         List<Sale> loadedSales = sales.ToList();
@@ -155,14 +344,16 @@ public class SalesManager
         if (loadedSales.Any(sale => sale == null))
         {
             throw new InvalidDataException(
-                "A lista contém uma venda inválida.");
+                "A lista contém uma venda inválida."
+            );
         }
 
         if (loadedSales.GroupBy(sale => sale.SaleId)
                        .Any(group => group.Count() > 1))
         {
             throw new InvalidDataException(
-                "Existem vendas com códigos duplicados.");
+                "Existem vendas com códigos duplicados."
+            );
         }
 
         foreach (Sale sale in loadedSales)
@@ -170,7 +361,10 @@ public class SalesManager
 
         _sales.Clear();
         _sales.AddRange(loadedSales);
-        _sales.Sort((a, b) => a.SaleId.CompareTo(b.SaleId));
+
+        _sales.Sort(
+            (a, b) => a.SaleId.CompareTo(b.SaleId)
+        );
 
         _nextSaleId = _sales.Count == 0
             ? 1

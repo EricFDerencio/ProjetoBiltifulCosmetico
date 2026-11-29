@@ -22,7 +22,7 @@ namespace BiltifulCosmetico.Classes
             this.Id = setId();
             this.ProductionDate = DateTime.Today;
             this.Product = p;
-            if (q > 999.99)
+            if (q > 999.99 || q < 1)
             {
                 throw new ArgumentOutOfRangeException(nameof(q), "A quantidade não deve exceder de 999.99");
             }
@@ -121,17 +121,13 @@ namespace BiltifulCosmetico.Classes
             }
         }
 
-        public string Localizar(int id)
+        public static Production Localize(int id)
         {
             Production encontrada = list.Find(p => p.Id == id);
-            if (encontrada == null)
-            {
-                return "Produção não encontrada";
-            }
-            return encontrada.ToString();
+            return encontrada;
         }
 
-        public bool Delete(int id)
+        public static bool Delete(int id)
         {
             Production enc = list.Find(p => p.Id == id);
             if (enc == null)
@@ -153,7 +149,7 @@ namespace BiltifulCosmetico.Classes
             return true;
         }
 
-        public List<Production> Listar()
+        public static List<Production> Show()
         {
             return list;
         }

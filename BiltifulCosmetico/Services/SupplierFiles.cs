@@ -11,8 +11,8 @@
     public SupplierFiles()
     {
         Directory.CreateDirectory(path);
-        string suppliersPath = Path.Combine(path, supplierFile);    // passa os caminhos dos arquivos que desejamos
-        string blockedsPath = Path.Combine(path, blockedSuppliers);
+        suppliersPath = Path.Combine(path, supplierFile);    // passa os caminhos dos arquivos que desejamos
+        blockedsPath = Path.Combine(path, blockedSuppliers);
     }
 
     public Supplier FindCNPJ(string cnpj)   // busca fornecedor pelo cnpj e retorna seus dados (ou null, se nao encontrar)
@@ -105,8 +105,7 @@
     public bool FindBlockedSupplier(string cnpj) // percorre o arquivo de bloqueados e tenta encontrar o cnpj passado como parametro
     {
         if (!File.Exists(blockedsPath))
-        {
-            Console.WriteLine("Fornecedor não está bloqueado.");
+        { 
             return false;
         }
         using (StreamReader reader = new StreamReader(blockedsPath))
@@ -115,8 +114,10 @@
             while ((line = reader.ReadLine()) != null)
             {
                 if (line == cnpj)
-                    Console.WriteLine("Fornecedor está bloqueado.");
+                {
                     return true;
+                }
+
             }
         }
         return false;

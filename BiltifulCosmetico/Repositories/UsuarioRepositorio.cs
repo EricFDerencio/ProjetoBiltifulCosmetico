@@ -5,10 +5,10 @@ public class UsuarioRepositorio
 {
     private readonly string _arquivo;
     public UsuarioRepositorio(string arquivo) => _arquivo = arquivo;
-    public List<Usuario> Listar()
+    public List<Usuario> Listar() // Arquivo inexistente retorna lista vazia
     {
-        var lista = new List<Usuario>();
-        if (!File.Exists(_arquivo))
+        var lista = new List<Usuario>(); // Debug: lista vazia porque arquivo nao existe
+        if (!File.Exists(_arquivo)) // Debug: arquivo nao existe, retornando lista vazia
             return lista;
         try
         {

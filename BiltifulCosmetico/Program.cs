@@ -2,9 +2,9 @@ using Biltiful.ConsoleApp.Menus;
 using Biltiful.ConsoleApp.Repositories;
 using Biltiful.ConsoleApp.Services;
 
-string arquivo = Path.Combine(AppContext.BaseDirectory, "Data", "Usuarios.dat");
+string arquivo = Path.Combine(AppContext.BaseDirectory, "Data", "Usuarios.dat"); // Debug: arquivo usado no repositorio
 
-var auth = new AutenticacaoService(new UsuarioRepositorio(arquivo));
+var auth = new AutenticacaoService(new UsuarioRepositorio(arquivo)); // Debug: repositorio com arquivo inexistente
 var menu = new MenuPrincipal(new AutorizacaoService());
 
 while (true)

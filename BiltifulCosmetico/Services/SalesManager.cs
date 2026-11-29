@@ -1,5 +1,4 @@
-﻿
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
@@ -18,6 +17,10 @@ public class SalesManager
     private readonly Func<string, DateOnly, bool> _updateLastPurchase;
     private readonly RiskFileRepository _riskRepository;
 
+    // Quantidade total produzida de um produto.
+    // Por padrão é lida do arquivo de produção (StockService).
+    private readonly Func<string, decimal> _getProducedQuantity;
+
     // Construtor padrão: mantém compatibilidade com o código anterior.
     public SalesManager()
         : this(new List<Product>())
@@ -33,6 +36,7 @@ public class SalesManager
         _findCustomerByCPF = CustomerFile.FindCustomerByCPF;
         _updateLastPurchase = CustomerFile.UpdateLastPurchase;
         _riskRepository = new RiskFileRepository();
+        _getProducedQuantity = StockService.GetProducedQuantity;
     }
 
     // Construtor para testes de clientes e risco, sem produtos.
@@ -53,7 +57,8 @@ public class SalesManager
         List<Product> products,
         Func<string, string?> findCustomerByCPF,
         Func<string, DateOnly, bool> updateLastPurchase,
-        string riskFilePath)
+        string riskFilePath,
+        Func<string, decimal>? getProducedQuantity = null)
     {
         _products = products
             ?? throw new ArgumentNullException(nameof(products));
@@ -73,6 +78,9 @@ public class SalesManager
         }
 
         _riskRepository = new RiskFileRepository(riskFilePath);
+
+        _getProducedQuantity = getProducedQuantity
+            ?? StockService.GetProducedQuantity;
     }
 
     public Sale RegisterSale(Sale sale)
@@ -176,6 +184,24 @@ public class SalesManager
             );
         }
 
+        // Verifica o estoque: quantidade produzida - quantidade já vendida.
+        // Agrupa por produto porque o mesmo produto pode aparecer em mais de um item.
+        foreach (var group in sale.Items.GroupBy(item => item.ProductCode))
+        {
+            decimal available = GetAvailableStock(group.Key);
+            int requested = group.Sum(item => item.Quantity);
+
+            if (requested > available)
+            {
+                string productName = _products.First(p => p.Barcode == group.Key).Name;
+
+                throw new InvalidOperationException(
+                    $"Venda bloqueada: estoque insuficiente de {productName}. " +
+                    $"Disponível: {available:0.##}, solicitado: {requested}."
+                );
+            }
+        }
+
         // Verifica se já existe uma venda com o mesmo código.
         if (_sales.Any(s => s.SaleId == sale.SaleId))
         {
@@ -198,6 +224,27 @@ public class SalesManager
         _nextSaleId++;
 
         return sale;
+    }
+
+    // Quantidade total já produzida do produto.
+    public decimal GetProducedQuantity(string productCode)
+    {
+        return _getProducedQuantity(productCode);
+    }
+
+    // Quantidade total já vendida do produto (soma dos itens das vendas registradas).
+    public int GetSoldQuantity(string productCode)
+    {
+        return _sales
+            .SelectMany(sale => sale.Items)
+            .Where(item => item.ProductCode == productCode)
+            .Sum(item => item.Quantity);
+    }
+
+    // Estoque disponível = produzido - vendido.
+    public decimal GetAvailableStock(string productCode)
+    {
+        return GetProducedQuantity(productCode) - GetSoldQuantity(productCode);
     }
 
     public Sale? FindSale(int saleId)

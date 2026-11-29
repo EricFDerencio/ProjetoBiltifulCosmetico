@@ -10,6 +10,7 @@ public class MenuAdministracao
     public void Exibir(Usuario usuario)
     {
         SupplierMenu fornecedores = new SupplierMenu();
+        ProductMenu productMenu = new ProductMenu();
 
         while (true)
         {
@@ -32,8 +33,7 @@ public class MenuAdministracao
                     RawMaterialMenu.MaterialMenu();
                     break;
                 case "4":
-                    // TODO: trocar pela chamada do menu de Produto (ex.: ProductMenu.Menu())
-                    MenuHelper.EmDesenvolvimento("Produtos");
+                    productMenu.MainMenu();
                     break;
                 case "0":
                     return;

@@ -57,36 +57,55 @@ namespace BiltifulCosmetico.UI
 
         public static void Registrar(List<Production> productionlist)
         {
-            Console.Write("Digite o codigo de barras do produto a ser produzido: ");
-            string n = Console.ReadLine();
-            List<Product> lista = Product.ReadProdcutsFile(ProductFile.FilePath);
-            if(lista.Find(p => p.Name == n) != null)
+            try
             {
-                Console.Write("Digite a quantidade a ser produzida: ");
-                if(float.TryParse(Console.ReadLine(), out float qtd))
+                List<Product> products = ProductFile.Load();
+
+                Console.Write("Digite o código de barras do produto: ");
+                string barcode = Console.ReadLine()!.Trim();
+
+                Product? product = products.Find(p => p.Barcode == barcode);
+
+                if (product == null)
                 {
-                    try
-                    {
-                        Production producao = new(n, qtd);
-                        producao.Register(producao);
-                        productionlist.Add(producao);
-                    }
-                    catch (ArgumentOutOfRangeException)
-                    {
-                        Console.WriteLine("Digite um valor valido (entre 1 e 999,99)");
-                    }
+                    Console.WriteLine("Produto não encontrado.");
+                    Console.WriteLine("Vamos cadastrar um novo produto.");
+
+                    product = new Product(products);
+
+                    products.Add(product);
+
+                    ProductFile.Save(products);
+
+                    Console.WriteLine("Produto cadastrado com sucesso!");
                 }
                 else
                 {
-                    Console.WriteLine("Digite um valor válido (aoenas numeros)");
+                    Console.WriteLine("Produto encontrado!");
+                    Console.WriteLine(product);
                 }
+
+                Console.Write("Digite a quantidade produzida: ");
+
+                if (!float.TryParse(Console.ReadLine(), out float quantity))
+                {
+                    Console.WriteLine("Digite uma quantidade válida.");
+                    return;
+                }
+
+                Production producao = new Production(product.Barcode, quantity);
+
+                producao.Register(producao);
+
+                productionlist.Add(producao);
+
+                Console.WriteLine("Produção cadastrada com sucesso!");
             }
-            else
+            catch (Exception ex)
             {
-                Console.WriteLine("Nome do produto não encontrado.");
+                Console.WriteLine($"Erro: {ex.Message}");
             }
         }
-
         public static void Show(List<Production> Lista)
         {
             foreach(Production item in Lista)
@@ -137,8 +156,6 @@ namespace BiltifulCosmetico.UI
                 Console.WriteLine("Digite um valor válido (numero inteiro)");
             }
         }
-
-
 
         public static void Produzir(List<Production> productionList)
         {

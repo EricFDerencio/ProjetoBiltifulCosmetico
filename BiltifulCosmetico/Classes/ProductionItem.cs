@@ -80,10 +80,11 @@ namespace BiltifulCosmetico.Classes
         }
 
         internal static ProductionItem LoadFromRecord(
-    int id,
-    DateOnly productionDate,
-    RawMaterial rawMaterial,
-    int quantity)
+            int id,
+            DateOnly productionDate,
+            RawMaterial rawMaterial,
+            int quantity
+        )
         {
             ProductionItem item = new ProductionItem
             {

@@ -1,4 +1,5 @@
 using Biltiful.ConsoleApp.Models;
+using BiltifulCosmetico.Classes;
 
 namespace Biltiful.ConsoleApp.Menus;
 
@@ -37,6 +38,27 @@ public class MenuProducao
                     MenuHelper.Pausar("Opção inválida.");
                     break;
             }
+        }
+    }
+    public void Producao()
+    {
+        Console.Write("Digite o ID da produção que você deseja executar: ");
+        if (int.TryParse(Console.ReadLine(), out int id))
+        {
+            Production producao = Production.Localize(id);
+            if (producao != null)
+            {
+                Product p;
+
+            }
+            else
+            {
+
+            }
+        }
+        else
+        {
+            throw new InvalidDataException("Digite um valor válido");
         }
     }
 }

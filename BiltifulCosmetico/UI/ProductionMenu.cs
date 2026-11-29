@@ -53,6 +53,8 @@ namespace BiltifulCosmetico.UI
                 }
             }
         }
+
+
         public static void Registrar(List<Production> productionlist)
         {
             Console.Write("Digite o codigo de barras do produto a ser produzido: ");
@@ -135,6 +137,8 @@ namespace BiltifulCosmetico.UI
                 Console.WriteLine("Digite um valor válido (numero inteiro)");
             }
         }
+
+
 
         public static void Produzir(List<Production> productionList)
         {

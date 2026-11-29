@@ -77,13 +77,29 @@
 
     public void RegisterSupplierMenu() // opcao 1 - registrar fornecedor
     {
-        Console.WriteLine("Digite o CNPJ: ");
-        string cnpj = Console.ReadLine();
+        string cnpj;
 
-        if (string.IsNullOrWhiteSpace(cnpj))
-        {
-            Console.WriteLine("CNPJ não pode ficar vazio.");
-            return;
+        while (true) {
+            Console.WriteLine("Digite o CNPJ: ");
+            cnpj = Console.ReadLine();
+
+            if (string.IsNullOrWhiteSpace(cnpj))
+            {
+                Console.WriteLine("CNPJ não pode ficar vazio.");
+                continue;
+            }
+
+            if (cnpj.Length < 14)
+            {
+                Console.WriteLine("CNPJ inválido. Você digitou menos de 14 caracteres.");
+                continue;
+            }
+            else if (cnpj.Length > 14)
+            {
+                Console.WriteLine("CNPJ inválido. Você digitou mais de 14 caracteres. ");
+                continue;
+            }
+            break;
         }
 
         cnpj = cnpj.ToUpperInvariant();
@@ -152,13 +168,30 @@
 
     public void EditSupplierMenu() // opcao 3 - editar fornecedor
     {
-        Console.WriteLine("Digite o CNPJ do fornecedor que deseja editar: ");
-        string cnpj = Console.ReadLine();
+        string cnpj;
 
-        if (string.IsNullOrWhiteSpace(cnpj))
+        while (true)
         {
-            Console.WriteLine("CNPJ não pode ficar vazio.");
-            return;
+            Console.WriteLine("Digite o CNPJ: ");
+            cnpj = Console.ReadLine();
+
+            if (string.IsNullOrWhiteSpace(cnpj))
+            {
+                Console.WriteLine("CNPJ não pode ficar vazio.");
+                continue;
+            }
+
+            if (cnpj.Length < 14)
+            {
+                Console.WriteLine("CNPJ inválido. Você digitou menos de 14 caracteres.");
+                continue;
+            }
+            else if (cnpj.Length > 14)
+            {
+                Console.WriteLine("CNPJ inválido. Você digitou mais de 14 caracteres. ");
+                continue;
+            }
+            break;
         }
 
         cnpj = cnpj.ToUpperInvariant();

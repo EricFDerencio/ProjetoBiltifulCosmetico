@@ -36,7 +36,13 @@ public class MenuPrincipal
                 Pausar("ACESSO NEGADO. O usuário atual não possui permissão.");
                 continue;
             }
-            Pausar($"Módulo {m} iniciado. Integre aqui as funcionalidades do grupo.");
+            switch (op)
+            {
+                case "1": new MenuAdministracao().Exibir(usuario); break;
+                case "2": new MenuProducao().Exibir(usuario); break;
+                case "3": new MenuVendas().Exibir(usuario); break;
+                case "4": new MenuCompras().Exibir(usuario); break;
+            }
         }
     }
     private static void Pausar(string t)

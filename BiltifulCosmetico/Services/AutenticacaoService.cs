@@ -10,7 +10,7 @@ public class AutenticacaoService
     {
         if (string.IsNullOrWhiteSpace(login) || string.IsNullOrEmpty(senha))
             return null;
-        var u = _repo.LocalizarPorLogin(login);
+        var u = _repo.LocalizarPorLogin(login); // Debug: LocalizarPorLogin chama Listar, que retorna lista vazia
         return u is not null && u.Situacao == 'A' && u.Senha == senha ? u : null;
     }
 }

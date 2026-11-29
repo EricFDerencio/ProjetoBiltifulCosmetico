@@ -257,6 +257,37 @@
     //Navegar pelas compras
     public void NavigatePurchases()
     {
-        //Ainda vou fazer, calma!
+        PurchaseFile purchaseFile = new PurchaseFile();
+        purchaseFile.FileValidation();
+
+        List<string> lines = new List<string>(File.ReadAllLines(purchaseFile.path + purchaseFile.file));
+
+        if (lines.Count == 0)
+            return;
+
+        int index = 0;
+        int option = -1;
+
+        while (option != 0)
+        {
+            string line = lines[index];
+
+            Console.WriteLine("Compra: " + line.Substring(0, 5));
+            Console.WriteLine("Data: " + line.Substring(5, 2) + "/" + line.Substring(7, 2) + "/" + line.Substring(9, 4));
+            Console.WriteLine("Fornecedor (CNPJ): " + line.Substring(13, 14));
+            Console.WriteLine("Total: " + (decimal.Parse(line.Substring(27, 7)) / 100).ToString("F2"));
+
+            Console.WriteLine("1 - Primeiro | 2 - Anterior | 3 - Próximo | 4 - Último | 0 - Sair");
+            option = int.Parse(Console.ReadLine());
+
+            if (option == 1)
+                index = 0;
+            else if (option == 2 && index > 0)
+                index--;
+            else if (option == 3 && index < lines.Count - 1)
+                index++;
+            else if (option == 4)
+                index = lines.Count - 1;
+        }
     }
 }

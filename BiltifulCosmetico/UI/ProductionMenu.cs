@@ -158,7 +158,7 @@ namespace BiltifulCosmetico.UI
                 }
                 else
                 {
-                    Console.WriteLine("Valor invalido");
+                    Console.WriteLine("Valor invalido ");
                 }
             }
         }

@@ -24,6 +24,7 @@ public class MenuProducao
             switch (MenuHelper.LerOpcao())
             {
                 case "1":
+                    // TODO: trocar pela chamada do menu de Produção (ex.: ProducaoMenu.Menu())
                     ProductionMenu.Menu();
                     break;
                 case "2":

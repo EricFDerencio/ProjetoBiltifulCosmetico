@@ -1,5 +1,6 @@
 using Biltiful.ConsoleApp.Models;
 using BiltifulCosmetico.Classes;
+using BiltifulCosmetico.UI;
 
 namespace Biltiful.ConsoleApp.Menus;
 
@@ -24,7 +25,7 @@ public class MenuProducao
             {
                 case "1":
                     // TODO: trocar pela chamada do menu de Produção (ex.: ProducaoMenu.Menu())
-                    MenuHelper.EmDesenvolvimento("Produção");
+                    ProductionMenu.Menu();
                     break;
                 case "2":
                     RawMaterialMenu.MaterialMenu();

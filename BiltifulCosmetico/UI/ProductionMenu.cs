@@ -1,7 +1,10 @@
 ﻿using BiltifulCosmetico.Classes;
+using BiltifulCosmetico.Services;
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.Text;
+
 
 namespace BiltifulCosmetico.UI
 {
@@ -11,6 +14,7 @@ namespace BiltifulCosmetico.UI
         {
             // carrega uma vez ao entrar no menu; cada alteração é gravada na hora
             List<Production> ListaProducoes = Production.list;
+            List<Product> ListaProdutos = new List<Product>();
 
             while (true)
             {
@@ -20,6 +24,7 @@ namespace BiltifulCosmetico.UI
                 Console.WriteLine("3 - Remover producao");
                 Console.WriteLine("4 - Localizar producao");
                 Console.WriteLine("5 - Produzir");
+                Console.WriteLine("6 - Sair");
                 Console.Write("Opção: ");
 
                 if (!int.TryParse(Console.ReadLine(), out int opcao))
@@ -34,18 +39,20 @@ namespace BiltifulCosmetico.UI
                         return;
                     case 1:
                         Registrar(ListaProducoes);
-                        break;
+                        continue; ;
                     case 2:
                         Show(ListaProducoes);
-                        break;
+                        continue;
                     case 3:
                         RemoveProduction(ListaProducoes);
-                        break;
+                        continue;
                     case 4:
                         LocalizeProduction(ListaProducoes);
-                        break;
+                        continue;
                     case 5:
-                        Produzir(ListaProducoes);
+                        Produzir(ListaProducoes, ListaProdutos);
+                        continue;
+                    case 6:
                         break;
                     default:
                         Console.WriteLine("Opção inválida.");
@@ -59,36 +66,32 @@ namespace BiltifulCosmetico.UI
         {
             Console.Write("Digite o codigo de barras do produto a ser produzido: ");
             string n = Console.ReadLine();
-            List<Product> lista = Product.ReadProdcutsFile(ProductFile.FilePath);
-            if(lista.Find(p => p.Name == n) != null)
-            {
-                Console.Write("Digite a quantidade a ser produzida: ");
-                if(float.TryParse(Console.ReadLine(), out float qtd))
+            Console.Write("Digite a quantidade a ser produzida: ");
+            if(float.TryParse(Console.ReadLine(), out float qtd))
                 {
-                    try
-                    {
-                        Production producao = new(n, qtd);
-                        producao.Register(producao);
-                        productionlist.Add(producao);
-                    }
-                    catch (ArgumentOutOfRangeException)
-                    {
-                        Console.WriteLine("Digite um valor valido (entre 1 e 999,99)");
-                    }
+                try
+                {
+                    Production producao = new(n, qtd);
+                    producao.Register(producao);
+                    Console.WriteLine("Produto cadastrado com sucesso");
                 }
-                else
+                catch (ArgumentOutOfRangeException)
                 {
-                    Console.WriteLine("Digite um valor válido (aoenas numeros)");
+                    Console.WriteLine("Digite um valor valido (entre 1 e 999,99)");
                 }
             }
             else
             {
-                Console.WriteLine("Nome do produto não encontrado.");
+                Console.WriteLine("Digite um valor válido (aoenas numeros)");
             }
         }
 
         public static void Show(List<Production> Lista)
         {
+            if(Lista == null)
+            {
+                Console.WriteLine("A lista esta vazia");
+            }
             foreach(Production item in Lista)
             {
                 Console.WriteLine("===================================");
@@ -139,31 +142,192 @@ namespace BiltifulCosmetico.UI
         }
 
 
-
-        public static void Produzir(List<Production> productionList)
+        ///Método construido por Inteligência Artificial: ChatGPT.
+        public static Product? Produzir(
+            List<Production> productionList,
+            List<Product> productsList
+        )
         {
-            Console.Write("Digite o codigo do produto que deseja colocar em produção: ");
-            string op = Console.ReadLine();
-            Production pr = productionList.Find(p => p.Product == op);
-            if(pr != null)
+            Console.Write("Digite o código do produto que deseja colocar em produção: ");
+            string? op = Console.ReadLine()?.Trim();
+
+            // Localiza a produção pelo código do produto
+            Production? production = productionList.Find(
+                p => p.Product == op
+            );
+
+            if (production == null)
             {
-                Product p;
-                string BarCode = pr.Product;
-                Console.Write("Digite o nome do produto: ");
-                string name = Console.ReadLine();
-                Console.WriteLine("Digite o preco do produto: ");
-                if (float.TryParse(Console.ReadLine(), out float preco))
+                Console.WriteLine("Produção não encontrada.");
+                return null;
+            }
+
+            // Verifica se o produto já foi cadastrado
+            if (productsList.Any(p => p.Barcode == production.Product))
+            {
+                Console.WriteLine("Este produto já foi produzido e cadastrado.");
+                return null;
+            }
+
+            // Recupera os itens de matéria-prima necessários para esta produção
+            List<ProductionItem> productionItems =
+                ProductionItemFile.FindByProductionId(production.Id);
+
+            if (productionItems.Count == 0)
+            {
+                Console.WriteLine("Não existem matérias-primas cadastradas para esta produção.");
+                return null;
+            }
+
+            // Recupera todos os itens de compras
+            PurchaseItemFile purchaseFile = new();
+
+            List<PurchaseItem> purchaseItems = new();
+
+            if (purchaseFile.FileValidation())
+            {
+                string filePath = Path.Combine(
+                    purchaseFile.path,
+                    purchaseFile.file
+                );
+
+                foreach (string line in File.ReadLines(filePath))
                 {
-                    string valor = preco.ToString("F2");
-                    preco = float.Parse(valor);
-                    DateTime registro = DateTime.Now;
-                    DateTime ultimaVenda = DateTime.Now;
-                    EStatus a = EStatus.Ativo;
+                    if (string.IsNullOrWhiteSpace(line))
+                        continue;
+
+                    int id = int.Parse(line.Substring(0, 5));
+
+                    DateTime date = DateTime.ParseExact(
+                        line.Substring(5, 8),
+                        "ddMMyyyy",
+                        CultureInfo.InvariantCulture
+                    );
+
+                    string materialId = line.Substring(13, 6);
+
+                    decimal quantity =
+                        decimal.Parse(line.Substring(19, 5)) / 100m;
+
+                    decimal unitValue =
+                        decimal.Parse(line.Substring(24, 5)) / 100m;
+
+                    PurchaseItem item = new(
+                        id,
+                        date,
+                        materialId,
+                        quantity,
+                        unitValue
+                    );
+
+                    purchaseItems.Add(item);
                 }
-                else
+            }
+
+            // Identifica as produções anteriores que já foram concluídas.
+            // Consideramos concluída a produção cujo produto já está em productsList.
+            var completedProductions = productionList.Where(p =>
+                p.Id != production.Id &&
+                productsList.Any(product => product.Barcode == p.Product)
+            );
+
+            // Calcula quanto de cada matéria-prima já foi utilizado
+            Dictionary<string, decimal> consumedMaterials = new();
+
+            foreach (var previousProduction in completedProductions)
+            {
+                List<ProductionItem> previousItems =
+                    ProductionItemFile.FindByProductionId(previousProduction.Id);
+
+                foreach (var item in previousItems)
                 {
-                    Console.WriteLine("Valor invalido");
+                    string materialId = item.RawMaterial.Id;
+
+                    if (!consumedMaterials.ContainsKey(materialId))
+                        consumedMaterials[materialId] = 0;
+
+                    consumedMaterials[materialId] += item.RawMaterialQuantity;
                 }
+            }
+
+            // Agrupa as matérias-primas necessárias para a produção atual
+            var requiredMaterials = productionItems
+                .GroupBy(item => item.RawMaterial.Id);
+
+            bool sufficientStock = true;
+
+            foreach (var group in requiredMaterials)
+            {
+                string materialId = group.Key;
+                string materialName = group.First().RawMaterial.Name;
+
+                // Quantidade necessária para o lote atual
+                decimal requiredQuantity = group.Sum(
+                    item => (decimal)item.RawMaterialQuantity
+                );
+
+                // Quantidade total comprada
+                decimal purchasedQuantity = purchaseItems
+                    .Where(item => item.RawMaterialId == materialId)
+                    .Sum(item => item.Quantity);
+
+                // Quantidade já consumida em produções anteriores
+                decimal consumedQuantity =
+                    consumedMaterials.GetValueOrDefault(materialId, 0);
+
+                // Estoque disponível
+                decimal availableQuantity =
+                    purchasedQuantity - consumedQuantity;
+
+                if (availableQuantity < requiredQuantity)
+                {
+                    sufficientStock = false;
+
+                    Console.WriteLine(
+                        $"Matéria-prima insuficiente: {materialName}"
+                    );
+
+                    Console.WriteLine(
+                        $"Necessário: {requiredQuantity} | Disponível: {availableQuantity}"
+                    );
+                }
+            }
+
+            // Cancela a produção caso falte alguma matéria-prima
+            if (!sufficientStock)
+            {
+                Console.WriteLine("Produção cancelada por falta de matéria-prima.");
+                return null;
+            }
+
+            // Solicita os dados do produto
+            Console.Write("Digite o nome do produto: ");
+            string name = Console.ReadLine() ?? string.Empty;
+
+            Console.Write("Digite o preço do produto: ");
+
+            if (!decimal.TryParse(
+                Console.ReadLine(),
+                NumberStyles.Number,
+                CultureInfo.CurrentCulture,
+                out decimal price))
+            {
+                Console.WriteLine("Preço inválido.");
+                return null;
+            }
+
+            try
+            {
+                Product newProduct = new Product(productsList);
+
+                Console.WriteLine("Produto produzido com sucesso!");
+
+                return newProduct;
+            }
+            catch (Exception ex)
+            {
+                Console.WriteLine(ex.Message);
+                return null;
             }
         }
     }

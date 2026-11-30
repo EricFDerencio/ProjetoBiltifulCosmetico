@@ -11,6 +11,8 @@ public class MenuVendas
 {
     public void Exibir(Usuario usuario)
     {
+        ProductMenu productMenu = new ProductMenu();
+
         while (true)
         {
             MenuHelper.Cabecalho("VENDAS", usuario);
@@ -22,13 +24,13 @@ public class MenuVendas
             switch (MenuHelper.LerOpcao())
             {
                 case "1":
-                    MenuHelper.EmDesenvolvimento("Vendas");
+                    SaleMenu.Show();
                     break;
                 case "2":
                     Customer.MenuCliente();
                     break;
                 case "3":
-                        MenuHelper.EmDesenvolvimento("Produtos (somente consulta)");
+                    productMenu.MainMenu();
                     break;
                 case "0":
                     return;

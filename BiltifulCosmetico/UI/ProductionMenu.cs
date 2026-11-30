@@ -79,13 +79,28 @@ namespace BiltifulCosmetico.UI
                 {
                     Console.WriteLine("Digite um valor valido (entre 1 e 999,99)");
                 }
+
+                Console.Write("Digite a quantidade produzida: ");
+
+                if (!float.TryParse(Console.ReadLine(), out float quantity))
+                {
+                    Console.WriteLine("Digite uma quantidade válida.");
+                    return;
+                }
+
+                Production producao = new Production(product.Barcode, quantity);
+
+                producao.Register(producao);
+
+                productionlist.Add(producao);
+
+                Console.WriteLine("Produção cadastrada com sucesso!");
             }
-            else
+            catch (Exception ex)
             {
-                Console.WriteLine("Digite um valor válido (aoenas numeros)");
+                Console.WriteLine($"Erro: {ex.Message}");
             }
         }
-
         public static void Show(List<Production> Lista)
         {
             if(Lista == null)
